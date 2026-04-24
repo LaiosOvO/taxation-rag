@@ -1,0 +1,11 @@
+.env
+.DS_Store
+frontend/node_modules
+frontend/out
+frontend/dist
+frontend/.turbo
+backend/__pycache__
+backend/**/__pycache__
+*.pyc
+.vscode/
+*.tar.gz

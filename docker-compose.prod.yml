@@ -1,0 +1,41 @@
+# 115.190.19.198 生产部署
+# 复用已有 MinIO (milvus-minio:9000) + PG (wiki_db_1:5432, pgvector:pg16) + Redis (redis-server:6379)
+# 只新增：elasticsearch / backend / frontend-nginx
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+    container_name: taxation-es
+    ports: ["9200:9200"]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms1g -Xmx1g"
+    volumes: [taxation-es-data:/usr/share/elasticsearch/data]
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: taxation-backend
+    # 不对外暴露端口，只通过 compose 网络内的 nginx /api 反代访问
+    expose: ["8000"]
+    env_file: .env
+    # 用 host 网络便于访问宿主机上已有的 redis/pg/minio
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  nginx:
+    # 不 build 前端容器，改为本地 npm run build 后 scp dist 到 ./frontend-dist
+    # 再挂载给 nginx:alpine 静态服务 + /api 反代到 backend
+    image: nginx:alpine
+    container_name: taxation-nginx
+    ports: ["80:80"]
+    volumes:
+      - ./frontend-dist:/usr/share/nginx/html:ro
+      - ./nginx-prod.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [backend]
+    restart: unless-stopped
+
+volumes:
+  taxation-es-data:
